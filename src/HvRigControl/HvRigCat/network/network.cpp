@@ -584,7 +584,10 @@ Network::Network(int ModelID,QWidget *parent)
         if (socket->state()!=QAbstractSocket::ConnectedState || cretr_nt!=-2) return;
         const qint64 now = QDateTime::currentMSecsSinceEpoch();
         if (now - rigbridgeLastFa < 5000) return;
+        rigbridgeLastFa = now;
         socket->write("FA;\nMD;\n");
+        //ik1hjs: the poll timer of HvRigCat is stopped: restart it (it also reads the K3 ALC meter in TX for the auto level)
+        emit EmitNetConnInfo(tr("Radio (RigBridge) collegata a %1:%2").arg(s_nethost,s_netport),true,true);
     });
     rigbridgePoll->start(1000);
 
