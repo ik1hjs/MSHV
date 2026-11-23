@@ -267,6 +267,9 @@ HvRigControl::HvRigControl( QWidget *parent )
     //netServPort[15].serv="XXXX";
     //netServPort[15].port="9999";		//XXXX
 
+    netServPort[RIGBRIDGE_NETWORK_MODEL].serv="127.0.0.1";
+    netServPort[RIGBRIDGE_NETWORK_MODEL].port="4532";
+
     TCPServer = new QLineEdit();
     TCPServer->setText(netServPort[0].serv);
     TCPPort = new QLineEdit();

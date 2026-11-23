@@ -12,6 +12,10 @@
 #include <QWindow>
 #include <QDesktopWidget>
 #include <QDesktopServices>
+#include <QDialogButtonBox>
+#include <QFormLayout>
+#include <QSettings>
+#include <QToolButton>
 #include <QMimeData>  // For QT5
 
 #define _CONT_NAME_
@@ -1337,7 +1341,24 @@ Main_Ms::Main_Ms(QString inst0,QWidget * parent)
     H_l->addWidget(pb_flex_panel);
     H_l->setAlignment(pb_flex_panel,Qt::AlignRight | Qt::AlignHCenter);*/  
          
-    H_l->addWidget(TCpuWudget);    
+    {
+        QSettings station(App_Path + "/settings/station.ini", QSettings::IniFormat);
+#if defined _LINUX_
+        const QString default_rotor = "http://127.0.0.1:8091";
+#else
+        const QString default_rotor = "http://127.0.0.1:8073";
+#endif
+        rotor_server = station.value("rotor/url",default_rotor).toString();
+        acom_server = station.value("acom/url","http://127.0.0.1:8093").toString();
+    }
+    QToolButton *station_settings = new QToolButton(this);
+    station_settings->setText(QStringLiteral("\u2699"));
+    station_settings->setToolTip(tr("Impostazioni rotore e ACOM"));
+    station_settings->setAccessibleName(tr("Impostazioni rotore e ACOM"));
+    connect(station_settings,&QToolButton::clicked,this,&Main_Ms::ShowStationSettings);
+
+    H_l->addWidget(TCpuWudget);
+    H_l->addWidget(station_settings,0,Qt::AlignVCenter);
     H_l->setAlignment(TCpuWudget,Qt::AlignRight | Qt::AlignHCenter);
     //H_l->setAlignment(TPicW,Qt::AlignHCenter);
     //H_l->addWidget(THvSMeter_H);
@@ -5446,8 +5467,81 @@ void Main_Ms::StartQrgAdvisor()
         QMessageBox::warning(this,"MSHV","Impossibile avviare QRG Advisor");
 }
 
-//ik1hjs rotator box: DX Alert does the work (ARSVCOM position, Win-Test SETAZIMUTH, STOP through ShackHJS)
-static const char *ROT_URL = "http://127.0.0.1:8073/api/rotor";
+static QUrl StationServerUrl(QString address)
+{
+    address = address.trimmed();
+    if (!address.contains("://")) address.prepend("http://");
+    QUrl url(address,QUrl::StrictMode);
+    if (!url.isValid() || url.host().isEmpty() || !url.userInfo().isEmpty()
+        || url.hasQuery() || url.hasFragment() || url.port() == 0
+        || (!url.path().isEmpty() && url.path() != "/")
+        || (url.scheme() != "http" && url.scheme() != "https"))
+        return QUrl();
+    url.setPath(QString());
+    return url;
+}
+
+void Main_Ms::ShowStationSettings()
+{
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Rotore e ACOM"));
+    QFormLayout form(&dialog);
+
+    auto addServer = [&](const QString &label,const QString &address) {
+        QWidget *row = new QWidget(&dialog);
+        QHBoxLayout *layout = new QHBoxLayout(row);
+        layout->setContentsMargins(0,0,0,0);
+        QLineEdit *field = new QLineEdit(address,row);
+        field->setMinimumWidth(230);
+        QPushButton *open = new QPushButton(tr("Apri"),row);
+        open->setAutoDefault(false);
+        connect(open,&QPushButton::clicked,&dialog,[&dialog,field]() {
+            const QUrl url = StationServerUrl(field->text());
+            if (url.isEmpty() || !QDesktopServices::openUrl(url))
+                QMessageBox::warning(&dialog,tr("Indirizzo"),tr("Impossibile aprire il pannello. Controlla indirizzo e porta."));
+        });
+        layout->addWidget(field);
+        layout->addWidget(open);
+        form.addRow(label,row);
+        return field;
+    };
+    QLineEdit *rotor = addServer(tr("Rotore"),rotor_server);
+    QLineEdit *acom = addServer(tr("ACOM"),acom_server);
+    QPushButton *cat = new QPushButton(tr("Configura collegamento CAT"),&dialog);
+    cat->setAutoDefault(false);
+    form.addRow(tr("Radio (RigBridge)"),cat);
+    connect(cat,&QPushButton::clicked,&dialog,[this]() {
+        THvRigControl->exec();
+    });
+    QDialogButtonBox buttons(QDialogButtonBox::Save | QDialogButtonBox::Cancel,&dialog);
+    buttons.button(QDialogButtonBox::Save)->setText(tr("Salva"));
+    buttons.button(QDialogButtonBox::Cancel)->setText(tr("Annulla"));
+    form.addRow(&buttons);
+    connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    connect(&buttons,&QDialogButtonBox::accepted,&dialog,[&,this]() {
+        const QUrl rotor_url = StationServerUrl(rotor->text());
+        const QUrl acom_url = StationServerUrl(acom->text());
+        if (rotor_url.isEmpty() || acom_url.isEmpty())
+        {
+            QMessageBox::warning(&dialog,tr("Indirizzo"),tr("Inserisci un indirizzo HTTP o HTTPS e la porta di ciascun servizio."));
+            return;
+        }
+        QSettings station(App_Path + "/settings/station.ini",QSettings::IniFormat);
+        station.setValue("rotor/url",rotor_url.toString());
+        station.setValue("acom/url",acom_url.toString());
+        station.sync();
+        if (station.status() != QSettings::NoError)
+        {
+            QMessageBox::warning(&dialog,tr("Impostazioni"),tr("Impossibile salvare gli indirizzi."));
+            return;
+        }
+        rotor_server = rotor_url.toString();
+        acom_server = acom_url.toString();
+        dialog.accept();
+        RotPoll();
+    });
+    dialog.exec();
+}
 void Main_Ms::RotShow(QByteArray data,bool after_cmd)
 {
     QJsonObject o = QJsonDocument::fromJson(data).object();
@@ -5455,26 +5549,34 @@ void Main_Ms::RotShow(QByteArray data,bool after_cmd)
     {
         l_rot_az->setText("---\u00b0");
         l_rot_az->setStyleSheet("QLabel{font-weight:bold;font-size:16pt;color:gray;}");
-        l_rot_az->setToolTip("DX Alert non risponde (porta 8073)");
+        l_rot_az->setToolTip(QString("Il server del rotore non risponde (%1)").arg(rotor_server));
         return;
     }
-    QString az = o.value("az").isNull() ? QString("---") : QString::number(o.value("az").toInt());
+    QString az = o.value("az").isDouble() ? QString::number(o.value("az").toInt()) : QString("---");
     QString txt = az+"\u00b0";
     QString col = "color:rgb(0,90,210);";//ik1hjs normal: blue
+#if defined _LINUX_
+    QString tip = "Posizione del rotore letta da RotorManager";
+    bool online = o.value("online").toBool(o.value("ok").toBool());
+    QString error = o.value("error").toString();
+#else
     QString tip = "Posizione del rotore letta da DX Alert (ARSVCOM)";
+    bool online = o.value("ok").toBool();
+    QString error = o.value("err").toString();
+#endif
     QJsonObject j = o.value("job").toObject();
     if (!j.isEmpty() && j.value("stage").toString()=="moving")
     {
         txt += " \u2192 "+QString::number(j.value("target").toInt())+"\u00b0";
         col = "color:rgb(230,120,0);";//moving: orange
     }
-    if (!o.value("ok").toBool())
+    if (!online)
     {
         col = "color:gray;";//error: grey
-        tip = o.value("err").toString();
+        if (!error.isEmpty()) tip = error;
     }
     else if (after_cmd && !j.isEmpty() && j.value("stage").toString()=="error") tip = j.value("msg").toString();
-    if (after_cmd && !o.value("err").toString().isEmpty()) tip = o.value("err").toString();
+    if (after_cmd && !error.isEmpty()) tip = error;
     l_rot_az->setText(txt);
     l_rot_az->setStyleSheet("QLabel{font-weight:bold;font-size:16pt;"+col+"}");
     l_rot_az->setToolTip(tip);
@@ -5483,22 +5585,35 @@ void Main_Ms::RotPoll()
 {
     if (rot_busy) return;
     rot_busy = true;
-    QNetworkReply *r = nam_rot->get(QNetworkRequest(QUrl(ROT_URL)));
+    QNetworkReply *r = nam_rot->get(QNetworkRequest(QUrl(rotor_server + "/api/rotor")));
     connect(r, &QNetworkReply::finished, this, [this,r]()
     {
         rot_busy = false;
-        RotShow(r->error()==QNetworkReply::NoError ? r->readAll() : QByteArray(),false);
+        if (r->url() == QUrl(rotor_server + "/api/rotor"))
+            RotShow(r->error()==QNetworkReply::NoError ? r->readAll() : QByteArray(),false);
         r->deleteLater();
     });
 }
 void Main_Ms::RotPost(QByteArray body)
 {
-    QNetworkRequest q{QUrl(ROT_URL)};
+    QString url = rotor_server + "/api/rotor";
+#if defined _LINUX_
+    bool stop = QJsonDocument::fromJson(body).object().value("stop").toBool();
+    url += stop ? "/stop" : "/move";
+#endif
+    QNetworkRequest q{QUrl(url)};
     q.setHeader(QNetworkRequest::ContentTypeHeader,"application/json");
     QNetworkReply *r = nam_rot->post(q,body);
     connect(r, &QNetworkReply::finished, this, [this,r]()
     {
+#if defined _LINUX_
+        const QJsonObject response = QJsonDocument::fromJson(r->readAll()).object();
+        RotPoll();
+        if (!response.value("ok").toBool())
+            QMessageBox::warning(this,"Rotore",response.value("error").toString(r->errorString()));
+#else
         RotShow(r->error()==QNetworkReply::NoError ? r->readAll() : QByteArray(),true);
+#endif
         r->deleteLater();
     });
 }
@@ -5508,7 +5623,11 @@ void Main_Ms::RotGo()
     if (s.isEmpty()) return;
     int az = s.toInt();
     if (az<0 || az>360) return;
+#if defined _LINUX_
+    RotPost(QString("{\"az\":%1}").arg(az).toUtf8());
+#else
     RotPost(QString("{\"az\":%1,\"label\":\"MSHV\"}").arg(az).toUtf8());
+#endif
 }
 void Main_Ms::RotStop()
 {

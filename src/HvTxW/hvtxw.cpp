@@ -278,6 +278,7 @@ HvTxW::HvTxW(QString inst,QString path,int lid,bool f,int x,int y,QWidget * pare
     connect(TRadioAndNetW,SIGNAL(EmitUdpMyCall(QString)),THvMakros,SLOT(SetMyCallUdp(QString)));//ik1hjs
     connect(TRadioAndNetW,SIGNAL(EmitUdpAuto(bool)),this,SLOT(SetUdpAuto(bool)));//ik1hjs
     connect(TRadioAndNetW,SIGNAL(EmitUdpMultiAnswer(int)),this,SIGNAL(EmitUdpMultiAnswer(int)));//ik1hjs: the MA menu is in Main_Ms
+    connect(TRadioAndNetW,SIGNAL(EmitUdpCable(bool)),this,SLOT(SetUdpCable(bool)));//ik1hjs
     connect(TRadioAndNetW,SIGNAL(EmitOpenRadNetWToRecon()),this,SLOT(NetW_exec()));
     connect(TRadioAndNetW,SIGNAL(EmitOtpTxKey(QString)),this,SIGNAL(EmitOtpTxKey(QString)));//2.76sf
     connect(TRadioAndNetW,SIGNAL(EmitOtpRxMsg(bool)),this,SIGNAL(EmitOtpRxMsg(bool)));//2.76sf
@@ -5737,6 +5738,10 @@ void HvTxW::AnonToggled(bool f)//ik1hjs anonymous button
     pb_anon->setStyleSheet(f ? "QPushButton{background-color:rgb(220,0,0);}" : "");//red on CABLE, otherwise normal
     emit EmitAnonToggled(f);//Main_Ms switches the input device; if it fails it calls AnonFailed()
     sb_dt->SetDtSec(f ? 1.0 : 0.0);
+}
+void HvTxW::SetUdpCable(bool on)//ik1hjs from Shack: same as pressing the anonymous button
+{
+    if (pb_anon->isChecked() != on) pb_anon->setChecked(on);//-> AnonToggled
 }
 void HvTxW::AnonFailed()//ik1hjs no CABLE device: back to normal
 {

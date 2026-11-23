@@ -306,6 +306,16 @@ void MessageClient::impl::parse_message(QByteArray const& msg)
                 }
             }
             break;
+        case NetworkMessage::SetCable://ik1hjs
+            {
+                bool on {false};
+                in >> on;
+                if (check_status (in) != Fail)
+                {
+                    Q_EMIT self_->set_cable(on);
+                }
+            }
+            break;
         case NetworkMessage::SetMultiAnswer://ik1hjs
             {
                 quint8 m {0};

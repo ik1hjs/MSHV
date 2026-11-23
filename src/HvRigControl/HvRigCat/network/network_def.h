@@ -6,7 +6,8 @@
 #ifndef NETWORK_DEF_H
 #define NETWORK_DEF_H
 
-#define NETWORK_COUNT 15
+#define NETWORK_COUNT 16
+#define RIGBRIDGE_NETWORK_MODEL 15
 #if defined _NETWORK_RIGS_
 #include "../rigdef.h"
 #define NETWORK_ID 13
@@ -27,6 +28,7 @@ static RigSet rigs_network[NETWORK_COUNT] =
         {"FlexRadio SmartSDR Slice F TCP",RIG_PTT_RIG,RIG_PORT_NETWORK,4800,4800,8,1,PAR_NONE,FLOW_OFF,0,0,200,3},
         {"FlexRadio SmartSDR Slice G TCP",RIG_PTT_RIG,RIG_PORT_NETWORK,4800,4800,8,1,PAR_NONE,FLOW_OFF,0,0,200,3},   
         {"FlexRadio SmartSDR Slice H TCP",RIG_PTT_RIG,RIG_PORT_NETWORK,4800,4800,8,1,PAR_NONE,FLOW_OFF,0,0,200,3},        	     	        						
+        {"Radio (RigBridge)",RIG_PTT_RIG_MICDATA,RIG_PORT_NETWORK,4800,4800,8,1,PAR_NONE,FLOW_OFF,0,0,200,3},
     };
 #endif
 #endif

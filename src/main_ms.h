@@ -159,6 +159,9 @@ private:
     QLabel *l_rot_az;
     QLineEdit *le_rot;
     bool rot_busy;
+    QString rotor_server;
+    QString acom_server;
+    void ShowStationSettings();
     void RotPost(QByteArray body);
     void RotShow(QByteArray json,bool after_cmd);
 	int s_offset_dt;//2.76.5

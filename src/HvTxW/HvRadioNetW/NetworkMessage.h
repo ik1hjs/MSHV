@@ -343,7 +343,8 @@ namespace NetworkMessage
       SetTxAudioFreq = 50,      // ik1hjs custom, not used by WSJT-X, in: quint32 TX audio freq Hz
       SetMyCall = 51,           // ik1hjs custom, in: utf8 MY CALL (applied like X in the Macros tab, ignored while transmitting)
       SetAuto = 52,             // ik1hjs custom, in: bool AUTO on/off, same as pressing the AUTO button when it differs
-      SetMultiAnswer = 53       // ik1hjs custom, in: quint8 Multi Answering 0 = off, 1 = MA DXpedition, 2 = MA Standard
+      SetMultiAnswer = 53,      // ik1hjs custom, in: quint8 Multi Answering 0 = off, 1 = MA DXpedition, 2 = MA Standard
+      SetCable = 54             // ik1hjs custom, in: bool input on CABLE (anonymous button under ADD)
     };
 
   quint32 constexpr pulse {15}; // seconds
