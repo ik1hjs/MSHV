@@ -608,6 +608,27 @@ next_card:
         DevBoxOut->addItems(lst_f);
     }
 
+    void **pcmHints = nullptr;
+    if (snd_device_name_hint(-1, "pcm", &pcmHints) == 0)
+    {
+        for (void **hint = pcmHints; *hint; ++hint)
+        {
+            char *name = snd_device_name_get_hint(*hint, "NAME");
+            char *direction = snd_device_name_get_hint(*hint, "IOID");
+            const QString pcm = QString::fromUtf8(name);
+            if (pcm.startsWith("station_"))
+            {
+                const QString item = "ALSA: " + pcm;
+                if (pcm.endsWith("_rx") && (!direction || QString::fromUtf8(direction) == "Input")) DevBoxIn->addItem(item);
+                if (pcm.endsWith("_tx") && (!direction || QString::fromUtf8(direction) == "Output")) DevBoxOut->addItem(item);
+            }
+            free(name);
+            free(direction);
+        }
+        snd_device_name_free_hint(pcmHints);
+    }
+
+
     //if (DevBoxIn->count()<1 || DevBoxOut->count()<1) g_block_alsa = true; //no any devices
     if (DevBoxIn->count()<1 || DevBoxOut->count()<1)
     {
@@ -836,7 +857,8 @@ void SettingsMs::OutDeviceChanged(QString)
 
         //if (DevBoxOut->currentText()!="pulse")// "pulse: "
         QString dn0 = dev_name+"xxxxxxx";//2.70
-        if (dn0.mid(0,7)!="pulse: " && dev_name!="TCI Client Output" && dev_name!="Flex Native Output")
+        if (dev_name.startsWith("ALSA: ")) dev_name.remove(0, 6);
+        else if (dn0.mid(0,7)!="pulse: " && dev_name!="TCI Client Output" && dev_name!="Flex Native Output")
         {
             QRegExp rx;
             QString card_out, device_out;
@@ -887,7 +909,8 @@ void SettingsMs::InDeviceChanged(QString)
 
         //if (DevBoxIn->currentText()!="pulse")
         QString dn0 = dev_name+"xxxxxxx";//2.70
-        if (dn0.mid(0,7)!="pulse: " && dev_name!="TCI Client Input" && !dev_name.startsWith("Flex Native Input"))
+        if (dev_name.startsWith("ALSA: ")) dev_name.remove(0, 6);
+        else if (dn0.mid(0,7)!="pulse: " && dev_name!="TCI Client Input" && !dev_name.startsWith("Flex Native Input"))
         {
             QRegExp rx;
             QString card, device;
@@ -921,6 +944,20 @@ void SettingsMs::InDeviceChanged(QString)
     }
 }
 
+#if defined _LINUX_
+#include <QProcess>
+static QString ik1hjs_sink_before_cable;
+static QString ik1hjs_default_sink()//ik1hjs pactl get-default-sink (PipeWire)
+{
+    QProcess p; p.start("pactl", QStringList()<<"get-default-sink");
+    if (!p.waitForFinished(2000)) return QString();
+    return QString::fromLocal8Bit(p.readAllStandardOutput()).trimmed();
+}
+static void ik1hjs_set_default_sink(const QString &s)
+{
+    if (!s.isEmpty()) QProcess::startDetached("pactl", QStringList()<<"set-default-sink"<<s);
+}
+#endif
 bool SettingsMs::SwitchInDevCable(bool cable)//ik1hjs input device -> "CABLE Output ..." (VB-Audio) and back to the previous one
 {
     int idx = -1;
@@ -936,9 +973,24 @@ bool SettingsMs::SwitchInDevCable(bool cable)//ik1hjs input device -> "CABLE Out
         if (!s_in_dev_before_cable.isEmpty()) idx = DevBoxIn->findText(s_in_dev_before_cable,Qt::MatchCaseSensitive);
         if (idx < 0)
             for (int i = 0; i < DevBoxIn->count(); ++i)
-                if (DevBoxIn->itemText(i).contains("IN 1-2",Qt::CaseInsensitive)) { idx = i; break; }
+                if (DevBoxIn->itemText(i).contains("IN 1-2",Qt::CaseInsensitive)
+                    || DevBoxIn->itemText(i).contains("station_BEHRINGER_UMC202HD_rx",Qt::CaseInsensitive)) { idx = i; break; }//ik1hjs Linux dsnoop
     }
     if (idx < 0) return false;
+#if defined _LINUX_
+    if (cable)//ik1hjs the PC's default output goes into the cable too (Opera, browser...)
+    {
+        QString cur = ik1hjs_default_sink();
+        if (!cur.isEmpty() && cur != "CABLE_Input") ik1hjs_sink_before_cable = cur;
+        ik1hjs_set_default_sink("CABLE_Input");
+    }
+    else
+    {
+        QString back = ik1hjs_sink_before_cable;
+        if (back.isEmpty()) back = "alsa_output.pci-0000_00_1b.0.analog-stereo";
+        if (ik1hjs_default_sink() == "CABLE_Input") ik1hjs_set_default_sink(back);
+    }
+#endif
     if (idx != DevBoxIn->currentIndex()) DevBoxIn->setCurrentIndex(idx);//-> InDeviceChanged -> InDevChanged (restart input, save)
     return true;
 }
