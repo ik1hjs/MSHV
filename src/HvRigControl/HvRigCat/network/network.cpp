@@ -11,11 +11,14 @@ TCI Client modified by Hrisimir Hristov, LZ2HV 2021
 MSHV Native FlexRadio VITA-49 audio and control backend, was created by Manoj Ramawarrier, VU2CPL 2026
 */
 #define _NETWORK_RIGS_
+#include <QDebug>
 #include "network_def.h"
 #include "network.h"
 
 #include <unistd.h> 
 #include <QLocale>
+#include <QDateTime> //ik1hjs RigBridge poll watchdog
+extern int cretr_nt; //ik1hjs defined further down
 
 //----- vita49 ---------------------------------------------------
 #include <QCoreApplication> //flex native vita-49: aboutToQuit
@@ -572,6 +575,18 @@ Network::Network(int ModelID,QWidget *parent)
 
     timer_init = new QTimer();
     connect(timer_init, SIGNAL(timeout()), this, SLOT(initAll()));
+    //ik1hjs: if HvRigCat's polling timer gets stopped (it happens after start-up
+    //with RigBridge on localhost), MSHV stops following the radio.  Ask FA;MD;
+    //ourselves whenever nobody asked for the frequency in the last 5 s.
+    rigbridgePoll = new QTimer();
+    connect(rigbridgePoll, &QTimer::timeout, this, [this]() {
+        if (s_ModelID!=RIGBRIDGE_NETWORK_MODEL || !socket) return;
+        if (socket->state()!=QAbstractSocket::ConnectedState || cretr_nt!=-2) return;
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        if (now - rigbridgeLastFa < 5000) return;
+        socket->write("FA;\nMD;\n");
+    });
+    rigbridgePoll->start(1000);
 
     //QTimer::singleShot(5000,this,SLOT(disconnected_s()));
     //QTimer::singleShot(6000,this,SLOT(connected_s()));
@@ -1965,10 +1980,22 @@ void Network::connected_s()
     lsV012.clear();
     lsV012<<"1"<<"0"<<"0";
     seqnum = 0;
+    if (s_ModelID == RIGBRIDGE_NETWORK_MODEL)
+    {
+        rigbridgeReply.clear();
+        rigbridgeMeterMode = '0';
+    }
     timer_init->start(500); //qDebug()<<"connected_s"<<"Connected to "+s_nethost+" Port "+s_netport+"";
 }
 void Network::disconnected_s()
 {
+    if (s_ModelID == RIGBRIDGE_NETWORK_MODEL) rigbridgeReply.clear();
+    if (s_ModelID == 5 || s_ModelID == RIGBRIDGE_NETWORK_MODEL)
+    {
+        rigctl_reply.clear();
+        k3_meter_supported = false;
+        emit EmitReadedInfo(GET_METER, "OFF");
+    }
 #if defined _MACOS_
     fprintf(stderr, "[MSHV TCI] disconnected_s fired\n");
 #endif
@@ -2247,6 +2274,16 @@ void Network::initAll()
         isGetRadio = true; //qDebug()<<"SRAT COMMAND TX ---->";
         writeData("vfo:"+tci_trx+",0;",false,NULL); //writeData("vfo:"+tci_trx+",0;",false,NULL);
         emit EmitNetConnInfo("<font color='red'>"+tr("Connecting to")+" "+s_nethost+" "+tr("Port")+" "+s_netport+"  "+tr("Try")+": "+QString("%1").arg(cretr_nt)+"</font>",true,false);
+    }
+    else if (s_ModelID==RIGBRIDGE_NETWORK_MODEL)
+    {
+        if (++cretr_nt > 4)
+        {
+            timer_init->stop();
+            emit EmitNetConnInfo(tr("Radio (RigBridge) non risponde"),true,true);
+            return;
+        }
+        socket->write("K3;\n");
     }
     else if (s_ModelID==5)
     {
@@ -2556,6 +2593,11 @@ QString Network::GetModeStrKenwood(QChar c)
 void Network::readNet()
 {
     QByteArray ba = socket->readAll();
+    if (s_ModelID==RIGBRIDGE_NETWORK_MODEL)
+    {
+        readRigBridge(ba);
+        return;
+    }
 
     if (s_ModelID==0)//Ham Radio Deluxe
     {
@@ -2797,9 +2839,16 @@ void Network::readNet()
     }
     else if (s_ModelID==5)//Hamlib NET rigctl
     {
-        QString sba = QString(ba.data()); //qDebug()<<cretr_nt<<"IN> "<<sba;
-        if (sba.isEmpty ()) return;
-        if (!sba.endsWith('\n')) return;
+        rigctl_reply += ba;
+        if (rigctl_reply.size() > 65536) rigctl_reply.clear();
+        if (!rigctl_reply.endsWith('\n')) return;
+        QString sba = QString::fromUtf8(rigctl_reply);
+        rigctl_reply.clear();
+        if (sba.startsWith("K3M "))
+        {
+            emit EmitReadedInfo(GET_METER, sba.mid(4).trimmed());
+            return;
+        }
         if (sba.startsWith("RPRT ")) return;//"RPRT -5\n"
         /*sba.remove("RPRT 0\n");
         sba.remove("RPRT 1\n");
@@ -2820,8 +2869,16 @@ void Network::readNet()
                         cretr_nt = -2;
                         QString na0 = ls.at(i);
                         na0.remove("Rig=");
+                        const QString marker = " [K3M]";
+                        k3_meter_supported = na0.endsWith(marker);
+                        if (k3_meter_supported) na0.chop(marker.size());
                         emit EmitNetConnInfo("<font color='#00b300'>"+tr("Connected to")+" "+s_nethost+" "+tr("Port")+" "+s_netport+" - RIG:"+na0+" -</font>",true,true);
-                        emit EmitFullRigInfo("Hamlib NET rigctl "+na0);//2.76.1 for pskreporter or HamLib NETRigCtl   Hamlib NET rigctl
+                        emit EmitFullRigInfo("Hamlib NET rigctl "+na0);//2.76.1 for pskreporter
+                        if (k3_meter_supported)
+                        {
+                            emit EmitReadedInfo(GET_METER, "ENABLE");
+                            writeData("\\get_k3_meter\n",false,NULL);
+                        }
                         //ok01 = true; qDebug()<<cretr_nt<<"1-CONNECT"<<sba;
                     }
                 }
@@ -3048,8 +3105,82 @@ void Network::readNet()
         }
     }
 }
+void Network::readRigBridge(const QByteArray &data)
+{
+    rigbridgeReply += data;
+    if (rigbridgeReply.size() > 4096) rigbridgeReply.clear();
+    int separator;
+    while ((separator = rigbridgeReply.indexOf(';')) >= 0)
+    {
+        const QByteArray frame = rigbridgeReply.left(separator).trimmed();
+        rigbridgeReply.remove(0,separator+1);
+        if (frame == "K31")
+        {
+            timer_init->stop();
+            cretr_nt = -2;
+            emit EmitNetConnInfo(tr("Radio (RigBridge) collegata a %1:%2").arg(s_nethost,s_netport),true,true);
+            emit EmitFullRigInfo("Elecraft K3");
+            emit EmitReadedInfo(GET_METER, "ENABLE");
+        }
+        else if (frame.startsWith("FA") && frame.size()==13)
+        {
+            bool valid;
+            const auto hz = frame.mid(2).toULongLong(&valid);
+            if (valid && hz) emit EmitReadedInfo(GET_FREQ,QString::number(hz));
+        }
+        else if (frame.startsWith("MD") && frame.size()==3)
+        {
+            const char mode = frame.at(2);
+            const QString name = (mode=='6' || mode=='9') ? "DIGU" : GetModeStrKenwood(QChar(mode));
+            if (!name.isEmpty()) emit EmitReadedInfo(GET_MODE,name);
+        }
+        else if (frame.startsWith("TM") && frame.size()==3 && (frame[2]=='0' || frame[2]=='1'))
+            rigbridgeMeterMode = frame[2];
+        else if (frame.startsWith("BG") && frame.size()==5 && (frame[4]=='R' || frame[4]=='T'))
+        {
+            bool valid;
+            const int value = frame.mid(2,2).toInt(&valid);
+            if (valid) emit EmitReadedInfo(GET_METER,QString("%1;%2;%3").arg(value).arg(QChar(frame[4])).arg(QChar(rigbridgeMeterMode)));
+        }
+        else if (frame == "?")
+            qWarning() << "Radio (RigBridge): CAT non confermato";
+    }
+}
+
+void Network::setRigBridgeCommand(CmdID id, ptt_t ptt, const QString &value)
+{
+    if (socket->state()!=QAbstractSocket::ConnectedState || cretr_nt!=-2) return;
+    switch (id)
+    {
+    case GET_FREQ: rigbridgeLastFa = QDateTime::currentMSecsSinceEpoch(); socket->write("FA;\n"); break;
+    case GET_MODE: socket->write("MD;\n"); break;
+    case GET_METER: socket->write("TM;BG;\n"); break;
+    case SET_PTT:
+        if (ptt==RIG_PTT_OFF) socket->write("RX;\n");
+        else if (ptt==RIG_PTT_ON) socket->write("TX;\n");
+        break;
+    case SET_FREQ:
+    {
+        bool valid;
+        const auto hz = value.toULongLong(&valid);
+        if (valid && hz && hz<=99999999999ULL)
+            socket->write(QString("FA%1;\n").arg(hz,11,10,QChar('0')).toLatin1());
+        break;
+    }
+    case SET_MODE:
+        socket->write(value=="LSB" ? "MD1;\n" : value=="DIGU" ? "MD6;\n" : "MD2;\n");
+        break;
+    default: break;
+    }
+}
+
 void Network::SetCmd(CmdID i,ptt_t ptt,QString str)
 {
+    if (s_ModelID==RIGBRIDGE_NETWORK_MODEL && i!=GET_SETT)
+    {
+        setRigBridgeCommand(i,ptt,str);
+        return;
+    }
     switch (i)
     {
     case GET_SETT:
@@ -3071,6 +3202,10 @@ void Network::SetCmd(CmdID i,ptt_t ptt,QString str)
     case GET_MODE:
         s_CmdID = GET_MODE;
         get_mode();
+        break;
+    case GET_METER:
+        if (s_ModelID == 5 && k3_meter_supported && cretr_nt == -2)
+            writeData("\\get_k3_meter\n",false,NULL);
         break;
     }
 }

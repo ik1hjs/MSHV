@@ -329,6 +329,14 @@ private:
 
     int  s_ModelID;
     void set_ptt(ptt_t);    
+    QByteArray rigctl_reply;
+    QByteArray rigbridgeReply;
+    char rigbridgeMeterMode = '0';
+    void readRigBridge(const QByteArray &data);
+    void setRigBridgeCommand(CmdID id, ptt_t ptt, const QString &value);
+    QTimer *rigbridgePoll = nullptr;   //ik1hjs guardiano lettura frequenza
+    qint64 rigbridgeLastFa = 0;
+    bool k3_meter_supported = false;
     int s_CmdID;
     void set_freq(unsigned long long);
     void get_freq();
