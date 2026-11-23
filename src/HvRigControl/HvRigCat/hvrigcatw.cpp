@@ -816,12 +816,16 @@ void HvRigCat::SetWriteCmd(char*data,int size)
         else polling_timer->start(sb_pollint->value());
     }
 }
+//ik1hjs RigBridge: the network backend never calls SetWriteCmd, so restart the poll here
+#define IK1HJS_RB_REPOLL() do { if (s_port_type==RIG_PORT_NETWORK && s_port_poen && s_active_fact_id==NETWORK_ID && s_active_model_id==RIGBRIDGE_NETWORK_MODEL) \
+    { if (s_f_ptt && s_meter_rig) polling_timer->start(400); else polling_timer->start(sb_pollint->value()); } } while(0)
 void HvRigCat::StartPttTimer()
 {
     //qDebug()<<"set_ptt_timer"<<QTime::currentTime().toString("ss:zzz")<<s_f_ptt;
     if (s_f_ptt) emit SetCmd(SET_PTT,s_ptt_on_type,"");
     else 		 emit SetCmd(SET_PTT,RIG_PTT_OFF,"");
     tx_rx_timer->stop();
+    IK1HJS_RB_REPOLL();
 }
 void HvRigCat::set_ptt(bool f, bool imd)//2.38  immediately
 {
@@ -846,6 +850,7 @@ void HvRigCat::set_mode(QString str)
         usleep(50000);
         //if (s_port_type == RIG_PORT_SERIAL && s_port_poen)
         emit SetCmd(SET_MODE,RIG_PTT_OFF,str);//RIG_PTT_OFF fictive
+        IK1HJS_RB_REPOLL();
     }
 }
 void HvRigCat::set_freq(QString sfreq)
@@ -858,6 +863,7 @@ void HvRigCat::set_freq(QString sfreq)
         usleep(50000);
         //if (s_port_type == RIG_PORT_SERIAL && s_port_poen)
         emit SetCmd(SET_FREQ,RIG_PTT_OFF,sfreq);//RIG_PTT_OFF fictive
+        IK1HJS_RB_REPOLL();
     }
 }
 void HvRigCat::SetReadyRead(QByteArray a,int i)
@@ -878,7 +884,24 @@ void HvRigCat::SetReadedInfo(CmdID i,QString str)
         }
     }
     else if (i==GET_MODE) emit EmitGetedMode(str);
-    else if (i==GET_METER) emit EmitGetedMeter(str);//ik1hjs
+    else if (i==GET_METER)
+    {
+        if (str == "ENABLE")
+        {
+            s_meter_rig = true;
+            f_meter_shown = true;
+            emit EmitGetedMeter("RX");
+        }
+        else
+        {
+            if (str == "OFF")
+            {
+                s_meter_rig = false;
+                f_meter_shown = false;
+            }
+            emit EmitGetedMeter(str);
+        }
+    }
     //qDebug()<<"READ INFO="<<i<<str;
 }
 void HvRigCat::StartStopPollingTimer(bool popen)/*, bool read_data_rts_on*/
