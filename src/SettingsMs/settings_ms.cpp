@@ -957,6 +957,13 @@ static void ik1hjs_set_default_sink(const QString &s)
 {
     if (!s.isEmpty()) QProcess::startDetached("pactl", QStringList()<<"set-default-sink"<<s);
 }
+static void ik1hjs_cable_mute_and_keep_tx(bool cable)//ik1hjs 24/11
+{
+    const QString sh = QString("sleep 1; pactl set-sink-mute CABLE_Input %1; "
+        "for i in $(pactl list sink-inputs | awk '/^Sink Input #/{id=substr($3,2)} /application.name = \"MSHV\"/{print id}'); do "
+        "pactl move-sink-input $i alsa_output.usb-BEHRINGER_UMC202HD_192k_12345678-00.pro-output-0; done").arg(cable ? "0" : "1");
+    QProcess::startDetached("sh", QStringList()<<"-c"<<sh);
+}
 #endif
 bool SettingsMs::SwitchInDevCable(bool cable)//ik1hjs input device -> "CABLE Output ..." (VB-Audio) and back to the previous one
 {
@@ -990,6 +997,7 @@ bool SettingsMs::SwitchInDevCable(bool cable)//ik1hjs input device -> "CABLE Out
         if (back.isEmpty()) back = "alsa_output.pci-0000_00_1b.0.analog-stereo";
         if (ik1hjs_default_sink() == "CABLE_Input") ik1hjs_set_default_sink(back);
     }
+    ik1hjs_cable_mute_and_keep_tx(cable);
 #endif
     if (idx != DevBoxIn->currentIndex()) DevBoxIn->setCurrentIndex(idx);//-> InDeviceChanged -> InDevChanged (restart input, save)
     return true;
