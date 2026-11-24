@@ -320,6 +320,8 @@ public slots:
     void SetUdpDxCall(QStringList);//ik1hjs UDP Configure: call in TO RADIO (+grid, generate messages)
     void SetUdpAuto(bool);//ik1hjs UDP SetAuto (52)
     void SetUdpCable(bool);//ik1hjs UDP SetCable (54)
+    void SetUdpMaxTime(int m){ MultiAnswerMod->SetUdpMaxTime(m); }//ik1hjs UDP SetMaxTime (55)
+    void SetUdpRxLevel(int v){ if (v < 0) v = 0; if (v > 100) v = 100; Slider_Rx_level->SetValue(v); StndInLevel_s(v,0); }//ik1hjs UDP SetRxLevel (56)
     void SetK3Meter(QString);//ik1hjs K3 ALC/PWR bar next to TX slider
     void SetModeGlobalFromRigCat(QString);
     

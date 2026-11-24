@@ -1635,6 +1635,8 @@ RadioAndNetW::RadioAndNetW(QString inst,QString path,bool indsty,int x,int y,QWi
     connect(m_messageClientBroad, SIGNAL(set_auto(bool)), this, SIGNAL(EmitUdpAuto(bool)));//ik1hjs
     connect(m_messageClientBroad, SIGNAL(set_multi_answer(int)), this, SIGNAL(EmitUdpMultiAnswer(int)));//ik1hjs
     connect(m_messageClientBroad, SIGNAL(set_cable(bool)), this, SIGNAL(EmitUdpCable(bool)));//ik1hjs
+    connect(m_messageClientBroad, SIGNAL(set_max_time(int)), this, SIGNAL(EmitUdpMaxTime(int)));//ik1hjs
+    connect(m_messageClientBroad, SIGNAL(set_rx_level(int)), this, SIGNAL(EmitUdpRxLevel(int)));//ik1hjs
     connect(m_messageClientBroad, SIGNAL(ConectionInfo(QString)), this, SLOT(ConectionInfoBroad(QString)));
     connect(cb_udp_broad_log_qso, SIGNAL(toggled(bool)), this, SLOT(StartStopUdpBroad(bool)));
     connect(cb_udp_broad_log_adif, SIGNAL(toggled(bool)), this, SLOT(StartStopUdpBroad(bool)));

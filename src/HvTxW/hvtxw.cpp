@@ -279,6 +279,8 @@ HvTxW::HvTxW(QString inst,QString path,int lid,bool f,int x,int y,QWidget * pare
     connect(TRadioAndNetW,SIGNAL(EmitUdpAuto(bool)),this,SLOT(SetUdpAuto(bool)));//ik1hjs
     connect(TRadioAndNetW,SIGNAL(EmitUdpMultiAnswer(int)),this,SIGNAL(EmitUdpMultiAnswer(int)));//ik1hjs: the MA menu is in Main_Ms
     connect(TRadioAndNetW,SIGNAL(EmitUdpCable(bool)),this,SLOT(SetUdpCable(bool)));//ik1hjs
+    connect(TRadioAndNetW,SIGNAL(EmitUdpMaxTime(int)),this,SLOT(SetUdpMaxTime(int)));//ik1hjs
+    connect(TRadioAndNetW,SIGNAL(EmitUdpRxLevel(int)),this,SLOT(SetUdpRxLevel(int)));//ik1hjs
     connect(TRadioAndNetW,SIGNAL(EmitOpenRadNetWToRecon()),this,SLOT(NetW_exec()));
     connect(TRadioAndNetW,SIGNAL(EmitOtpTxKey(QString)),this,SIGNAL(EmitOtpTxKey(QString)));//2.76sf
     connect(TRadioAndNetW,SIGNAL(EmitOtpRxMsg(bool)),this,SIGNAL(EmitOtpRxMsg(bool)));//2.76sf

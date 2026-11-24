@@ -76,6 +76,8 @@ public:
     Q_SIGNAL void set_tx_df(quint32);//ik1hjs
     Q_SIGNAL void set_my_call(QString);//ik1hjs SetMyCall (51)
     Q_SIGNAL void set_auto(bool);//ik1hjs SetAuto (52)
+    Q_SIGNAL void set_rx_level(int);//ik1hjs SetRxLevel (56)
+    Q_SIGNAL void set_max_time(int);//ik1hjs SetMaxTime (55)
     Q_SIGNAL void set_cable(bool);//ik1hjs SetCable (54): anonymous button under ADD
     Q_SIGNAL void set_multi_answer(int);//ik1hjs SetMultiAnswer (53): 0 off, 1 DXpedition, 2 Standard
     Q_SIGNAL void set_dx_call(QStringList);//ik1hjs Configure: dx call, dx grid, "1"=generate messages

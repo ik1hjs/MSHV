@@ -306,6 +306,26 @@ void MessageClient::impl::parse_message(QByteArray const& msg)
                 }
             }
             break;
+        case NetworkMessage::SetRxLevel://ik1hjs
+            {
+                quint8 v {0};
+                in >> v;
+                if (check_status (in) != Fail)
+                {
+                    Q_EMIT self_->set_rx_level(int(v));
+                }
+            }
+            break;
+        case NetworkMessage::SetMaxTime://ik1hjs
+            {
+                quint8 m {0};
+                in >> m;
+                if (check_status (in) != Fail)
+                {
+                    Q_EMIT self_->set_max_time(int(m));
+                }
+            }
+            break;
         case NetworkMessage::SetCable://ik1hjs
             {
                 bool on {false};
