@@ -346,7 +346,8 @@ namespace NetworkMessage
       SetMultiAnswer = 53,      // ik1hjs custom, in: quint8 Multi Answering 0 = off, 1 = MA DXpedition, 2 = MA Standard
       SetCable = 54,            // ik1hjs custom, in: bool input on CABLE (anonymous button under ADD)
       SetMaxTime = 55,          // ik1hjs custom, in: quint8 minutes for Max Time of Multi Answering
-      SetRxLevel = 56           // ik1hjs custom, in: quint8 0..100 RX level slider (under Reset QSO)
+      SetRxLevel = 56,          // ik1hjs custom, in: quint8 0..100 RX level slider (under Reset QSO)
+      SetMaxPeriods = 57        // ik1hjs custom, in: quint8 periods for Max Periods of Multi Answering
     };
 
   quint32 constexpr pulse {15}; // seconds

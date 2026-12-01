@@ -300,6 +300,7 @@ signals:
     void EmitUdpMultiAnswer(int);//ik1hjs
     void EmitUdpCable(bool);//ik1hjs
     void EmitUdpMaxTime(int);//ik1hjs
+    void EmitUdpMaxPeriods(int);//ik1hjs
     void EmitUdpRxLevel(int);//ik1hjs
     void EmitOpenRadNetWToRecon();
     void EmitUploadClubLogInfo(QString);

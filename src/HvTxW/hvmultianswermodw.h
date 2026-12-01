@@ -149,6 +149,13 @@ public:
         if (SBmaxTP->GetMTP()) SBmaxTP->SetDoubleClick();
         SBmaxTP->setValue(m);
     }
+    void SetUdpMaxPeriods(int m)//ik1hjs from Shack: Max Periods (1..30)
+    {
+        if (m < 1) m = 1;
+        if (m > 30) m = 30;
+        if (!SBmaxTP->GetMTP()) SBmaxTP->SetDoubleClick();
+        SBmaxTP->setValue(m);
+    }
     void SetMacros(QStringList list,int,int);//,int
     bool FormatTxIfSlash6CharCall(QString &s,int id,bool &f_pfx_sfx);
     QString FindBase6CharCallRemAllSlash(QString str);

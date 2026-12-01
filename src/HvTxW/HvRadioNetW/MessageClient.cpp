@@ -316,6 +316,16 @@ void MessageClient::impl::parse_message(QByteArray const& msg)
                 }
             }
             break;
+        case NetworkMessage::SetMaxPeriods://ik1hjs
+            {
+                quint8 m {0};
+                in >> m;
+                if (check_status (in) != Fail)
+                {
+                    Q_EMIT self_->set_max_periods(int(m));
+                }
+            }
+            break;
         case NetworkMessage::SetMaxTime://ik1hjs
             {
                 quint8 m {0};
