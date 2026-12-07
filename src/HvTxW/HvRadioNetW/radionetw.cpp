@@ -3106,6 +3106,7 @@ void RadioAndNetW::SetFullRigInfo(QString rigInfo)//2.76.1 for pskreporter
 }
 void RadioAndNetW::SetLocalStation(QString myCall,QString myLoc,QString band,int con_id)
 {
+    bool my_call_changed = (s_myCall!=myCall);//ik1hjs
     if (s_myCall!=myCall)//1.76
     {
         s_myCall = myCall;
@@ -3137,6 +3138,9 @@ void RadioAndNetW::SetLocalStation(QString myCall,QString myLoc,QString band,int
         b_reset_default_freqs_cont->setEnabled(false);
         b_reset_default_freqs_cont->setText(tr("N/A For This Activity Type"));
     }
+    // ik1hjs 07/12: send the Status at once with the new MY CALL. Without decodes (K3 in RTTY/CW)
+    // no Status left and DX Alert thought the MY CALL change had failed.
+    if (my_call_changed) SendStatus(12);
 }
 void RadioAndNetW::SetDistUnit(bool f_)
 {
